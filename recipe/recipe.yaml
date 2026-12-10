@@ -300,6 +300,8 @@ tests:
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/7
       - echo -e "\n# Running tutorial_pythia8.mg5"
       - mg5_aMC ./tutorial_pythia8.mg5
+      # DEBUG (dev branch only): print logs if the shower failed
+      - if [ ! -s MY_FIRST_PYTHIA8_RUN/Events/run_01/tag_1_pythia8_events.hepmc.gz ]; then ls -la MY_FIRST_PYTHIA8_RUN/Events/run_01; cat ME5_debug MY_FIRST_PYTHIA8_RUN/Events/run_01/*pythia8*.log 2>/dev/null | tail -n 200; fi
       - test ! -f ME5_debug
       # mg5_aMC exits with status 0 even if the shower fails, so check that
       # the Pythia8 shower wrote its output
@@ -324,6 +326,8 @@ tests:
           - echo -e "\n# Running tutorial_amc-at-nlo.mg5"
           - mg5_aMC ./tutorial_amc-at-nlo.mg5 2>&1 | tee nlo_log.txt
           - ls -lhtra
+          # DEBUG (dev branch only): print logs if the NLO run failed
+          - if [ ! -s MY_FIRST_AMCATNLO_RUN/Events/run_01/events.lhe.gz ]; then cat ME5_debug MY_FIRST_AMCATNLO_RUN/run_01*_debug.log MY_FIRST_AMCATNLO_RUN/SubProcesses/P*/*.log MY_FIRST_AMCATNLO_RUN/MCatNLO/*.log MY_FIRST_AMCATNLO_RUN/Source/make_opts 2>/dev/null | tail -n 400; fi
           - test ! -f ME5_debug
           - test -s MY_FIRST_AMCATNLO_RUN/Events/run_01/events.lhe.gz
           - test -s MY_FIRST_AMCATNLO_RUN/Events/run_01/events_HERWIG6_0.hep.gz
