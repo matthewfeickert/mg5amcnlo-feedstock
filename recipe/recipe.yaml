@@ -273,6 +273,7 @@ tests:
         - tutorial_pythia8.mg5
         - tutorial_amc-at-nlo.mg5
         - standalone_loop.mg5
+        - compare_reduction.sh
     requirements:
       run:
         # Use the same grep on all platforms instead of the system one
@@ -335,6 +336,8 @@ tests:
           # than offered for installation. Use 'if' as 'set -e' ignores the
           # status of a command negated with '!'.
           - if grep -q "Which one do you want to install" nlo_log.txt; then exit 1; fi
+          # Compare the p p > t t~ virtual from Ninja, CutTools and COLLIER (dev only)
+          - bash compare_reduction.sh reduction_check
 
 about:
   summary: MadGraph5_aMC@NLO
