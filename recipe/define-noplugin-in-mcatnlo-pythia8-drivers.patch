@@ -1,0 +1,53 @@
+From b237e263f45959d52c75fa8454844bb8597aa803 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 03:11:35 -0700
+Subject: [PATCH] FIX: Compile the MC@NLO Pythia8 drivers with Pythia 8.318
+
+* In Pythia 8.318 the headers in Pythia8Plugins end with
+  PYTHIA8_PLUGIN_VERSIONS, which defines the extern "C" functions
+  CHECK_COMPATIBLE_VERSION and CHECK_COMPILED_VERSION. The drivers include
+  both aMCatNLOHooks.h and CombineMatchingInput.h (which includes
+  JetMatchingHooks.h), so that the shower of NLO events fails with:
+    JetMatchingHooks.h:2039:1: error: redefinition of
+    'bool CHECK_COMPATIBLE_VERSION(int)'
+* Define NOPLUGIN, which Pythia8/Plugins.h provides to make these macros
+  empty. The drivers are programs and not plugins, so do not need them.
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+---
+ Template/NLO/MCatNLO/srcPythia8/Pythia83.cc     | 5 +++++
+ Template/NLO/MCatNLO/srcPythia8/Pythia83_hep.cc | 5 +++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/Template/NLO/MCatNLO/srcPythia8/Pythia83.cc b/Template/NLO/MCatNLO/srcPythia8/Pythia83.cc
+index b5ee795..ab7aded 100644
+--- a/Template/NLO/MCatNLO/srcPythia8/Pythia83.cc
++++ b/Template/NLO/MCatNLO/srcPythia8/Pythia83.cc
+@@ -1,5 +1,10 @@
+ // Driver for Pythia 8. Reads an input file dynamically created on
+ // the basis of the inputs specified in MCatNLO_MadFKS_PY8.Script 
++// In Pythia 8.318 the Pythia8Plugins headers each expand
++// PYTHIA8_PLUGIN_VERSIONS, which defines the same extern "C" functions, so a
++// program that includes more than one of them fails with redefinition errors.
++// NOPLUGIN makes the plugin macros empty. Older releases ignore it.
++#define NOPLUGIN
+ #include "Pythia8/Pythia.h"
+ #include "Pythia8Plugins/HepMC2.h"
+ #include "Pythia8Plugins/aMCatNLOHooks.h"
+diff --git a/Template/NLO/MCatNLO/srcPythia8/Pythia83_hep.cc b/Template/NLO/MCatNLO/srcPythia8/Pythia83_hep.cc
+index 0dc5ee8..f68cc59 100644
+--- a/Template/NLO/MCatNLO/srcPythia8/Pythia83_hep.cc
++++ b/Template/NLO/MCatNLO/srcPythia8/Pythia83_hep.cc
+@@ -1,5 +1,10 @@
+ // Driver for Pythia 8. Reads an input file dynamically created on
+ // the basis of the inputs specified in MCatNLO_MadFKS_PY8.Script 
++// In Pythia 8.318 the Pythia8Plugins headers each expand
++// PYTHIA8_PLUGIN_VERSIONS, which defines the same extern "C" functions, so a
++// program that includes more than one of them fails with redefinition errors.
++// NOPLUGIN makes the plugin macros empty. Older releases ignore it.
++#define NOPLUGIN
+ #include "Pythia8/Pythia.h"
+ #include "Pythia8Plugins/HepMC2.h"
+ #include "Pythia8Plugins/aMCatNLOHooks.h"
+-- 
+2.56.1
+

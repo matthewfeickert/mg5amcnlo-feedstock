@@ -1,0 +1,14 @@
+set crash_on_error True
+
+generate p p > e+ ve [QCD]
+
+output MY_FIRST_AMCATNLO_PYTHIA8_RUN
+
+launch MY_FIRST_AMCATNLO_PYTHIA8_RUN
+  # Use PYTHIA8 for the shower/hadronization
+  shower=PYTHIA8
+  done
+  set nevents 500
+  # Set random seed
+  set iseed 42
+  done

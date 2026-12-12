@@ -26,10 +26,14 @@ source:
       # The meson backend needs the include paths that MG5aMC v3.5.8 adds.
       - backport-f2py-include-paths.patch
       - use-f2py-meson-backend.patch
+      # Needed as long as MG5aMC's Pythia8 drivers for MC@NLO don't define
+      # NOPLUGIN themselves (not in MG5aMC v3.8.1)
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - define-noplugin-in-mcatnlo-pythia8-drivers.patch
 
 build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
-  number: 10
+  number: 11
   skip: match(python, "<3.7") or match(python, ">3.11") or win
   script:
     # Remove unnecessary files
@@ -288,6 +292,7 @@ tests:
         - tutorial.mg5
         - tutorial_pythia8.mg5
         - tutorial_amc-at-nlo.mg5
+        - tutorial_amc-at-nlo_pythia8.mg5
         - standalone_loop.mg5
         - tutorial_reweight.mg5
         - reweight_card.dat
@@ -363,6 +368,14 @@ tests:
           # than offered for installation. Use 'if' as 'set -e' ignores the
           # status of a command negated with '!'.
           - if grep -q "Which one do you want to install" nlo_log.txt; then exit 1; fi
+
+          # Check that the Pythia8 driver for MC@NLO compiles and showers the
+          # events. NLO events are generated for a specific shower, so this
+          # can't reuse the events showered with HERWIG6 above.
+          - echo -e "\n# Running tutorial_amc-at-nlo_pythia8.mg5"
+          - mg5_aMC ./tutorial_amc-at-nlo_pythia8.mg5
+          - test ! -f ME5_debug
+          - test -s MY_FIRST_AMCATNLO_PYTHIA8_RUN/Events/run_01/events_PYTHIA8_0.hepmc.gz
 
 about:
   summary: MadGraph5_aMC@NLO
