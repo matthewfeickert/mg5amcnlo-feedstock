@@ -93,13 +93,16 @@ build:
     # Compile the vendored StdHEP
     # TODO: Package this (https://github.com/conda-forge/staged-recipes/pull/29118)
     - cd $PREFIX/MG5_aMC/vendor/StdHEP
-    # Patch makefile to ensure conda-forge FFLAGS and CFLAGS are used
+    # Patch makefile to ensure conda-forge FFLAGS and CFLAGS are used, and
+    # restore it afterwards as the flags contain paths of the build machine
+    - cp makefile makefile.orig
     - sed -i "s|FFLAGS += -std=legacy|FFLAGS += -std=legacy -ffixed-line-length-none $FFLAGS|g" makefile
     - sed -i "s|CFLAGS += -Wno-implicit-function-declaration|CFLAGS += -Wno-implicit-function-declaration $CFLAGS|g" makefile
     - echo -e "\n# Compiling StdHEP"
     # c.f. https://github.com/mg5amcnlo/mg5amcnlo/blob/3d6799de1bcabee5173e8a3711f657a5cd5940cf/Template/NLO/Source/makefile#L84
     - make all FC=$FC F77=$FC CC=$CC --jobs=$CPU_COUNT
     - make clean
+    - mv makefile.orig makefile
     - cd -
 
     # Symlink libraries to HEPTools/ directory tree as mg5amcnlo looks there
@@ -126,10 +129,10 @@ build:
     - ln -s $PREFIX/include/ninjago_module.mod $PREFIX/MG5_aMC/HEPTools/ninja/include/
     - ln -s $PREFIX/include/ninjavholo.mod $PREFIX/MG5_aMC/HEPTools/ninja/include/
     - ln -s $PREFIX/include/ninja $PREFIX/MG5_aMC/HEPTools/ninja/include/ninja
-    - ln -s $PREFIX/include/quadninja $PREFIX/MG5_aMC/HEPTools/ninja/include/quadninja
     - for file in $PREFIX/MG5_aMC/HEPTools/ninja/include/*.mod; do ln -s "$file" $PREFIX/MG5_aMC/HEPTools/include/; done
     - ln -s $PREFIX/MG5_aMC/HEPTools/ninja/include/ninja $PREFIX/MG5_aMC/HEPTools/include/ninja
-    - ln -s $PREFIX/MG5_aMC/HEPTools/ninja/include/quadninja $PREFIX/MG5_aMC/HEPTools/include/quadninja
+    # ninja-hep-ph only has quadruple precision support on linux-64
+    - if [ -d $PREFIX/include/quadninja ]; then ln -s $PREFIX/include/quadninja $PREFIX/MG5_aMC/HEPTools/ninja/include/quadninja; ln -s $PREFIX/MG5_aMC/HEPTools/ninja/include/quadninja $PREFIX/MG5_aMC/HEPTools/include/quadninja; fi
     ### Ninja bins
     - ln -s $PREFIX/bin/ninja-config $PREFIX/MG5_aMC/HEPTools/ninja/bin/
     - ln -s $PREFIX/bin/ninja-config $PREFIX/MG5_aMC/HEPTools/bin/
@@ -342,6 +345,10 @@ tests:
 
       - echo -e "\n# Checking mg5_configuration.txt"
       - cat $PREFIX/MG5_aMC/input/mg5_configuration.txt
+
+      # The headers don't exist on all platforms, so check that the links to
+      # them are either not there or not broken
+      - for link in $PREFIX/MG5_aMC/HEPTools/include/quadninja $PREFIX/MG5_aMC/HEPTools/ninja/include/quadninja; do test ! -L $link || test -e $link; done
 
       - mg5_aMC --help
 
