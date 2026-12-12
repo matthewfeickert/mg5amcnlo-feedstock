@@ -1,0 +1,35 @@
+From 68cd3710d34441c438bc2f4b14b53395e11d3b3e Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 03:11:35 -0700
+Subject: [PATCH] FIX: Prevent hang if the first phase-space point fails the
+ pole check
+
+* If the first phase-space point fails the check of the poles of the virtual
+  while doing Monte Carlo over helicities, the list of helicities is never
+  filled, and PICKHELICITYMC then loops forever.
+* Backport of the upstream commit
+  https://github.com/mg5amcnlo/mg5amcnlo/commit/fbf7cb1a7a13ef8711186097d5cfca41bc315ba8
+  by Marco Zaro, which is in MG5aMC v3.6.0 and later, but not in v3.5.
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+---
+ Template/NLO/SubProcesses/BinothLHA.f | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Template/NLO/SubProcesses/BinothLHA.f b/Template/NLO/SubProcesses/BinothLHA.f
+index 98fe98b..48b2c32 100644
+--- a/Template/NLO/SubProcesses/BinothLHA.f
++++ b/Template/NLO/SubProcesses/BinothLHA.f
+@@ -459,7 +459,9 @@ c or more non-zero (independent) helicities
+                endif
+             endif
+          enddo
+-         firsttime = .false.
++         !This is to prevent the code from hanging if one does MC over
++         ! helicities and the pole-check fails at the first PS point
++         firsttime = .false..or.cpol
+       endif
+ c Update the statistics using the MadLoop return code (ret_code)
+       ntot = ntot+1             ! total number of PS
+-- 
+2.56.1
+

@@ -34,6 +34,10 @@ source:
       # don't set the flag themselves (not in MG5aMC v3.8.1)
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
       - compile-with-std-legacy.patch
+      # Backport of upstream commit fbf7cb1a7a13ef8711186097d5cfca41bc315ba8,
+      # which is in MG5aMC v3.6.0 and later but not in v3.5. Remove for v3.6.0+.
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - backport-pole-check-hang-fix.patch
 
 build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
