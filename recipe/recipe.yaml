@@ -181,6 +181,12 @@ build:
     # conda-build intentionally compiles .pyc files, so keep those.
     # c.f. https://docs.conda.io/projects/conda-build/en/stable/resources/define-metadata.html#skip-compiling-some-py-files-into-pyc-files
     - echo "exit" | mg5_aMC
+    # The pickled model contains the build prefix, and replacing it at install
+    # time corrupts the pickle. MG5aMC writes it again when it is needed.
+    - rm $PREFIX/MG5_aMC/models/sm/py3_model.pkl
+    # mg5_aMC runs 'python -O', which also writes optimized byte code for the
+    # modules of other packages that it imports (Python's standard library, six)
+    - find $PREFIX/lib/python* -name "*.opt-1.pyc" -exec rm {} +
 
 requirements:
   build:
@@ -316,6 +322,9 @@ tests:
         # Use the same grep on all platforms instead of the system one
         - grep
     script:
+      # Has to come before the first call of mg5_aMC, which writes the file
+      - test ! -e $PREFIX/MG5_aMC/models/sm/py3_model.pkl
+
       # The CI machines have ar and ranlib of their own (binutils on Linux,
       # Xcode on macOS), so check that the ones MG5aMC's makefiles call by
       # their bare names come from the environment
