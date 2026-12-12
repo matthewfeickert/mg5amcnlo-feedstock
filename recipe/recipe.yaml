@@ -178,9 +178,19 @@ build:
     - ls -lhtra $PREFIX/etc/conda/deactivate.d/
 
     # Generate initial files
-    # conda-build intentionally compiles .pyc files, so keep those.
-    # c.f. https://docs.conda.io/projects/conda-build/en/stable/resources/define-metadata.html#skip-compiling-some-py-files-into-pyc-files
     - echo "exit" | mg5_aMC
+    # Pickled models contain the build prefix, and replacing it at install
+    # time corrupts them. MG5aMC writes them again when they are needed.
+    - find $PREFIX/MG5_aMC/models -name "*.pkl" -delete
+    # mg5_aMC runs 'python -O', which writes optimized byte code for MG5aMC and
+    # for the modules of other packages that it imports (Python's standard
+    # library, six). Remove all of it: the byte code of MG5aMC records the
+    # modification times of its sources in the source archive, which don't
+    # match the installed files, so Python writes it again on the first run.
+    # This doesn't affect the byte code that rattler-build compiles for the
+    # package afterwards.
+    - find $PREFIX/lib/python* -name "*.opt-1.pyc" -exec rm {} +
+    - find $PREFIX/MG5_aMC -name __pycache__ -type d -prune -exec rm -r {} +
 
 requirements:
   build:
@@ -316,6 +326,9 @@ tests:
         # Use the same grep on all platforms instead of the system one
         - grep
     script:
+      # Has to come before the first call of mg5_aMC, which writes the file
+      - test -z "$(find $PREFIX/MG5_aMC/models -name '*.pkl')"
+
       # The CI machines have ar and ranlib of their own (binutils on Linux,
       # Xcode on macOS), so check that the ones MG5aMC's makefiles call by
       # their bare names come from the environment
