@@ -39,6 +39,11 @@ build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
   number: 11
   skip: match(python, "<3.7") or match(python, ">3.11") or win
+  always_copy_files:
+    # MG5aMC rewrites this file in place if the compilers differ from those in
+    # it. If it was linked from the package cache, that would also change the
+    # cache and all other environments linked from it.
+    - MG5_aMC/Template/LO/Source/make_opts
   script:
     # Remove unnecessary files
     - rm -r source/.github
@@ -322,6 +327,11 @@ tests:
       - mg5_aMC --help
 
       - echo "exit" | mg5_aMC
+
+      # MG5aMC writes into make_opts in place, so check that the file is
+      # marked as not to be linked from the package cache, and that it isn't
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - python -c "import glob, json, os; f = 'MG5_aMC/Template/LO/Source/make_opts'; meta = json.load(open(glob.glob(os.path.join(os.environ['PREFIX'], 'conda-meta', 'mg5amcnlo-*.json'))[0])); assert [p.get('no_link') for p in meta['paths_data']['paths'] if p['_path'] == f] == [True]; assert os.stat(os.path.join(os.environ['PREFIX'], f)).st_nlink == 1"
 
       # Download NNPDF23_lo_as_0130_qed in advance to avoid long output in CI logs
       - lhapdf install NNPDF23_lo_as_0130_qed &> download_log.txt
