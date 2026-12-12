@@ -1,0 +1,49 @@
+From 02d7bb46ab00b245ad4541d079a2b79104db4229 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 03:11:35 -0700
+Subject: [PATCH] FIX: Compile generated code with -std=legacy
+
+* The Fortran templates use legacy extensions, such as format descriptors
+  without a separating comma, which gfortran only accepts with -std=legacy.
+  Without the flag gensym fails at run time with
+    At line 235 of file symmetry.f
+    Fortran runtime error: Missing comma between descriptors
+  and no events are generated.
+* Set the flag in the make_opts templates that all process directories are
+  created from, next to the other flag that is specific to gfortran.
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+---
+ Template/LO/Source/.make_opts     | 2 ++
+ Template/NLO/Source/make_opts.inc | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/Template/LO/Source/.make_opts b/Template/LO/Source/.make_opts
+index 517286d..65969ef 100644
+--- a/Template/LO/Source/.make_opts
++++ b/Template/LO/Source/.make_opts
+@@ -53,6 +53,8 @@ else
+     VERS="$(shell $(FC) --version | grep ifort -i)"
+     ifeq ($(VERS), "")
+         FFLAGS+= -ffixed-line-length-132
++        # gfortran otherwise rejects legacy Fortran in the templates
++        FFLAGS+= -std=legacy
+     else	     
+         FFLAGS+= -extend-source # for ifort type of compiler
+     endif
+diff --git a/Template/NLO/Source/make_opts.inc b/Template/NLO/Source/make_opts.inc
+index ad0e53d..e69f7d5 100644
+--- a/Template/NLO/Source/make_opts.inc
++++ b/Template/NLO/Source/make_opts.inc
+@@ -37,6 +37,8 @@ endif
+ 
+ # Increase the number of allowed charcters in a Fortran line
+ FFLAGS+= -ffixed-line-length-132
++# gfortran otherwise rejects legacy Fortran in the templates
++FFLAGS+= -std=legacy
+ # ensure that no-automatic is done
+ FFLAGS+= -fno-automatic
+ 
+-- 
+2.56.1
+

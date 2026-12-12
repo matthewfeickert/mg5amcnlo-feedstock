@@ -30,6 +30,10 @@ source:
       # NOPLUGIN themselves (not in MG5aMC v3.8.1)
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
       - define-noplugin-in-mcatnlo-pythia8-drivers.patch
+      # Needed as long as MG5aMC's Fortran templates use legacy extensions and
+      # don't set the flag themselves (not in MG5aMC v3.8.1)
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
+      - compile-with-std-legacy.patch
 
 build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
@@ -148,6 +152,9 @@ build:
     - ln -s $PREFIX/MG5_aMC/proc_card.dat $PREFIX/share/mg5_aMC/proc_card.dat
 
     # Copy activate and deactivate scripts
+    # compile-with-std-legacy.patch sets -std=legacy for everything compiled
+    # with MG5aMC's make_opts, also without activation. The scripts set it in
+    # addition for what doesn't read make_opts, such as f2py.
     # The scripts are executed in lexicographical order, so use zzz- to ensure
     # last to manipulate FFLAGS (lowercase letters have highest value)
     - mkdir -p $PREFIX/etc/conda/activate.d
