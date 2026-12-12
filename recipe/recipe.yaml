@@ -321,6 +321,7 @@ tests:
       run:
         # Use the same grep on all platforms instead of the system one
         - grep
+        - tcsh  # for testing activate.csh
     script:
       # Has to come before the first call of mg5_aMC, which writes the file
       - test ! -e $PREFIX/MG5_aMC/models/sm/py3_model.pkl
@@ -330,6 +331,11 @@ tests:
       # their bare names come from the environment
       - test "$(command -v ar)" = "$PREFIX/bin/ar"
       - test "$(command -v ranlib)" = "$PREFIX/bin/ranlib"
+      # Check that activation works in csh if the flags aren't set, and that
+      # flags that are set but empty are restored
+      - tcsh -f -c 'unsetenv FFLAGS FORTRANFLAGS DEBUG_FFLAGS DEBUG_FORTRANFLAGS; source $PREFIX/etc/conda/activate.d/zzz-mg5amcnlo-activate.csh; test "$FFLAGS,$DEBUG_FORTRANFLAGS" = "-std=legacy,-std=legacy"'
+      - (export FFLAGS=""; source $PREFIX/etc/conda/activate.d/zzz-mg5amcnlo-activate.sh; source $PREFIX/etc/conda/deactivate.d/zzz-mg5amcnlo-deactivate.sh; test "${FFLAGS-unset}" = "")
+
       - echo -e "\n# Checking mg5_configuration.txt"
       - cat $PREFIX/MG5_aMC/input/mg5_configuration.txt
 

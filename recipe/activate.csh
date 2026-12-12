@@ -14,7 +14,24 @@ if ($?DEBUG_FORTRANFLAGS) then
 endif
 
 # https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
-setenv FFLAGS "${FFLAGS} -std=legacy"
-setenv FORTRANFLAGS "${FORTRANFLAGS} -std=legacy"
-setenv DEBUG_FFLAGS "${DEBUG_FFLAGS} -std=legacy"
-setenv DEBUG_FORTRANFLAGS "${DEBUG_FORTRANFLAGS} -std=legacy"
+# csh aborts on undefined variables, so they have to be checked
+if ($?FFLAGS) then
+	setenv FFLAGS "${FFLAGS} -std=legacy"
+else
+	setenv FFLAGS "-std=legacy"
+endif
+if ($?FORTRANFLAGS) then
+	setenv FORTRANFLAGS "${FORTRANFLAGS} -std=legacy"
+else
+	setenv FORTRANFLAGS "-std=legacy"
+endif
+if ($?DEBUG_FFLAGS) then
+	setenv DEBUG_FFLAGS "${DEBUG_FFLAGS} -std=legacy"
+else
+	setenv DEBUG_FFLAGS "-std=legacy"
+endif
+if ($?DEBUG_FORTRANFLAGS) then
+	setenv DEBUG_FORTRANFLAGS "${DEBUG_FORTRANFLAGS} -std=legacy"
+else
+	setenv DEBUG_FORTRANFLAGS "-std=legacy"
+endif
