@@ -9,4 +9,9 @@
 # The build script writes the absolute prefix below, which conda relocates at
 # install time.
 # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+#
+# Pythia8 needs PYTHIA8DATA to find its settings and particle data. The pythia8
+# package sets it only when the environment is activated, and MG5aMC sets it
+# itself only for showering NLO events, so set it here unless the caller did.
+export PYTHIA8DATA="${PYTHIA8DATA:-@PREFIX@/share/Pythia8/xmldoc}"
 PATH="@PREFIX@/bin:${PATH}" exec "@PREFIX@/bin/python" "@PREFIX@/MG5_aMC/bin/mg5_aMC" "$@"
