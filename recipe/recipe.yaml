@@ -218,7 +218,9 @@ requirements:
     # The vendored CutTools is compiled at build time, and mg5_aMC refuses to
     # use it with a different gfortran version. Fortran module files of the
     # packaged loop libraries also can't be read by an older gfortran.
-    - gfortran_${{ target_platform }} ${{ fortran_compiler_version }}.*
+    # Pin the compiler itself and not gfortran_${{ target_platform }}, which
+    # only adds activation scripts, as MG5aMC has to work without activation.
+    - gfortran ${{ fortran_compiler_version }}.*
     - make
     # MG5aMC's makefile templates call ar and ranlib by their bare names, but
     # the compilers only provide target-prefixed ones. binutils provides the
@@ -412,9 +414,12 @@ tests:
 
           # Check that the Pythia8 driver for MC@NLO compiles and showers the
           # events. NLO events are generated for a specific shower, so this
-          # can't reuse the events showered with HERWIG6 above.
-          - echo -e "\n# Running tutorial_amc-at-nlo_pythia8.mg5"
-          - mg5_aMC ./tutorial_amc-at-nlo_pythia8.mg5
+          # can't reuse the events showered with HERWIG6 above. Run it without
+          # activation and without the environment on PATH, so that compiling
+          # C++ and Fortran is tested without anything that compiler activation
+          # or the CI environment would set (on macOS for example SDKROOT).
+          - echo -e "\n# Running tutorial_amc-at-nlo_pythia8.mg5 without activation"
+          - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_amc-at-nlo_pythia8.mg5 < /dev/null
           - test ! -f ME5_debug
           - test -s MY_FIRST_AMCATNLO_PYTHIA8_RUN/Events/run_01/events_PYTHIA8_0.hepmc.gz
 
