@@ -31,7 +31,8 @@ source:
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
       - define-noplugin-in-mcatnlo-pythia8-drivers.patch
       # Needed as long as MG5aMC's Fortran templates use legacy extensions and
-      # don't set the flag themselves (not in MG5aMC v3.8.1)
+      # don't set the flag themselves (not in MG5aMC v3.8.1). Also exports
+      # FFLAGS for f2py, so that no activation script has to set the flag.
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
       - compile-with-std-legacy.patch
       # Backport of upstream commit fbf7cb1a7a13ef8711186097d5cfca41bc315ba8,
@@ -165,24 +166,6 @@ build:
     - chmod +x $PREFIX/bin/mg5_aMC
     - mkdir -p $PREFIX/share/mg5_aMC
     - ln -s $PREFIX/MG5_aMC/proc_card.dat $PREFIX/share/mg5_aMC/proc_card.dat
-
-    # Copy activate and deactivate scripts
-    # compile-with-std-legacy.patch sets -std=legacy for everything compiled
-    # with MG5aMC's make_opts, also without activation. The scripts set it in
-    # addition for what doesn't read make_opts, such as f2py.
-    # The scripts are executed in lexicographical order, so use zzz- to ensure
-    # last to manipulate FFLAGS (lowercase letters have highest value)
-    - mkdir -p $PREFIX/etc/conda/activate.d
-    - cp "${RECIPE_DIR}/activate.sh" "${PREFIX}/etc/conda/activate.d/zzz-${PKG_NAME}-activate.sh"
-    - cp "${RECIPE_DIR}/activate.csh" "${PREFIX}/etc/conda/activate.d/zzz-${PKG_NAME}-activate.csh"
-    - cp "${RECIPE_DIR}/activate.fish" "${PREFIX}/etc/conda/activate.d/zzz-${PKG_NAME}-activate.fish"
-
-    - mkdir -p $PREFIX/etc/conda/deactivate.d
-    - cp "${RECIPE_DIR}/deactivate.sh" "${PREFIX}/etc/conda/deactivate.d/zzz-${PKG_NAME}-deactivate.sh"
-    - cp "${RECIPE_DIR}/deactivate.csh" "${PREFIX}/etc/conda/deactivate.d/zzz-${PKG_NAME}-deactivate.csh"
-    - cp "${RECIPE_DIR}/deactivate.fish" "${PREFIX}/etc/conda/deactivate.d/zzz-${PKG_NAME}-deactivate.fish"
-    - ls -lhtra $PREFIX/etc/conda/activate.d/
-    - ls -lhtra $PREFIX/etc/conda/deactivate.d/
 
     # Generate initial files
     - echo "exit" | mg5_aMC
@@ -319,6 +302,13 @@ tests:
         - MG5_aMC/HEPTools/lib/libcollier.a
       bin:
         - mg5_aMC
+  # MG5aMC has to work without activation, as when mg5_aMC is called by its
+  # path, so the package must not depend on activation scripts of its own
+  - package_contents:
+      files:
+        not_exists:
+          - etc/conda/activate.d/*
+          - etc/conda/deactivate.d/*
   - files:
       recipe:
         - tutorial.mg5
@@ -383,13 +373,24 @@ tests:
       - test -s MY_FIRST_PYTHIA8_RUN/Events/run_01/tag_1_pythia8_events.hepmc.gz
 
       # Check that reweighting, which compiles the matrix elements with f2py,
-      # writes a weight for the new mass to every event. Read stdin from
-      # /dev/null, as the reweight step otherwise waits at a prompt to edit
-      # the param_card.
-      - echo -e "\n# Running tutorial_reweight.mg5"
-      - mg5_aMC ./tutorial_reweight.mg5 < /dev/null
+      # writes a weight for the new mass to every event, also without
+      # activation. Read stdin from /dev/null, as the reweight step otherwise
+      # waits at a prompt to edit the param_card.
+      - echo -e "\n# Running tutorial_reweight.mg5 without activation"
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_reweight.mg5 < /dev/null
       - test ! -f ME5_debug
       - test "$(gzip -dc MY_FIRST_REWEIGHT_RUN/Events/run_01/unweighted_events.lhe.gz | grep -c "<wgt id='mz92'>")" -eq 500
+
+      # Check the same with Fortran flags set in the environment, as when a
+      # compiler package with activation scripts is installed as well. MG5aMC
+      # then doesn't use its own default flags, and has to add -std=legacy to
+      # the ones that are set.
+      - echo -e "\n# Running tutorial_reweight.mg5 with FFLAGS set"
+      - mkdir with_fflags
+      - cp tutorial_reweight.mg5 reweight_card.dat with_fflags/
+      - (cd with_fflags && FFLAGS="-O2 -fPIC" mg5_aMC ./tutorial_reweight.mg5 < /dev/null)
+      - test ! -f with_fflags/ME5_debug
+      - test "$(gzip -dc with_fflags/MY_FIRST_REWEIGHT_RUN/Events/run_01/unweighted_events.lhe.gz | grep -c "<wgt id='mz92'>")" -eq 500
 
       # Check that a standalone MadLoop output, which links the C++ Ninja
       # library, compiles, and that its virtual for e+ e- > u u~ matches the
