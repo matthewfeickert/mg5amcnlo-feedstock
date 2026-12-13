@@ -11,18 +11,22 @@ Subject: [PATCH] FIX: Compile generated code with -std=legacy
   and no events are generated.
 * Set the flag in the make_opts templates that all process directories are
   created from, next to the other flag that is specific to gfortran.
+* Export FFLAGS from the templates. make only passes its value of FFLAGS on
+  to the programs it runs if FFLAGS was already in the environment, and
+  f2py, which compiles the matrix elements for reweighting, takes the
+  Fortran flags from the environment only.
    - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/11
    - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
 ---
- Template/LO/Source/.make_opts     | 2 ++
- Template/NLO/Source/make_opts.inc | 2 ++
- 2 files changed, 4 insertions(+)
+ Template/LO/Source/.make_opts     | 4 ++++
+ Template/NLO/Source/make_opts.inc | 4 ++++
+ 2 files changed, 8 insertions(+)
 
 diff --git a/Template/LO/Source/.make_opts b/Template/LO/Source/.make_opts
-index 517286d..65969ef 100644
+index 517286d..02b692f 100644
 --- a/Template/LO/Source/.make_opts
 +++ b/Template/LO/Source/.make_opts
-@@ -53,6 +53,8 @@ else
+@@ -53,10 +53,14 @@ else
      VERS="$(shell $(FC) --version | grep ifort -i)"
      ifeq ($(VERS), "")
          FFLAGS+= -ffixed-line-length-132
@@ -31,11 +35,17 @@ index 517286d..65969ef 100644
      else	     
          FFLAGS+= -extend-source # for ifort type of compiler
      endif
+ endif
++# f2py takes the Fortran flags from the environment and not from this file
++export FFLAGS
+ 
+ 
+ UNAME := $(shell uname -s)
 diff --git a/Template/NLO/Source/make_opts.inc b/Template/NLO/Source/make_opts.inc
-index ad0e53d..e69f7d5 100644
+index ad0e53d..2936f0f 100644
 --- a/Template/NLO/Source/make_opts.inc
 +++ b/Template/NLO/Source/make_opts.inc
-@@ -37,6 +37,8 @@ endif
+@@ -37,8 +37,12 @@ endif
  
  # Increase the number of allowed charcters in a Fortran line
  FFLAGS+= -ffixed-line-length-132
@@ -43,7 +53,11 @@ index ad0e53d..e69f7d5 100644
 +FFLAGS+= -std=legacy
  # ensure that no-automatic is done
  FFLAGS+= -fno-automatic
++# f2py takes the Fortran flags from the environment and not from this file
++export FFLAGS
  
+ # Set FC unless it's defined by an environment variable
+ ifeq ($(origin FC),default)
 -- 
 2.56.1
 
