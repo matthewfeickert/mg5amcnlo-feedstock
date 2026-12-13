@@ -369,20 +369,14 @@ tests:
       # the events were written
       - test -s MY_FIRST_MG5_RUN/Events/run_01/unweighted_events.lhe.gz
 
-      # Check that a run works without activation and without the environment
-      # on PATH, as when mg5_aMC is called by its path from a script. This
-      # needs the right Python, build tools, and Fortran flags to be found
-      # without any help from the caller's environment.
-      - echo -e "\n# Running tutorial.mg5 without activation"
-      - mkdir unactivated
-      - cp tutorial.mg5 unactivated/
-      - (cd unactivated && env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial.mg5 < /dev/null)
-      - test ! -f unactivated/ME5_debug
-      - test -s unactivated/MY_FIRST_MG5_RUN/Events/run_01/unweighted_events.lhe.gz
-
+      # Check that a run with a Pythia8 shower works without activation and
+      # without the environment on PATH, as when mg5_aMC is called by its path
+      # from a script. This needs the right Python, build tools, Fortran
+      # flags, and Pythia8 data to be found without any help from the caller's
+      # environment.
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/7
-      - echo -e "\n# Running tutorial_pythia8.mg5"
-      - mg5_aMC ./tutorial_pythia8.mg5
+      - echo -e "\n# Running tutorial_pythia8.mg5 without activation"
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_pythia8.mg5 < /dev/null
       - test ! -f ME5_debug
       # mg5_aMC exits with status 0 even if the shower fails, so check that
       # the Pythia8 shower wrote its output
