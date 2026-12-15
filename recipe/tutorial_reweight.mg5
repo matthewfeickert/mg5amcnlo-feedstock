@@ -8,6 +8,6 @@ launch MY_FIRST_REWEIGHT_RUN
 reweight=ON
 done
 set nevents 500
-set iseed 42
+set iseed 0
 ./reweight_card.dat
 done

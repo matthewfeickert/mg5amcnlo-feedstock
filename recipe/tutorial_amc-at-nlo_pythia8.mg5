@@ -10,5 +10,5 @@ launch MY_FIRST_AMCATNLO_PYTHIA8_RUN
   done
   set nevents 500
   # Set random seed
-  set iseed 42
+  set iseed 0
   done

@@ -9,6 +9,6 @@ shower=OFF
 reweight=ON
 done
 set nevents 100
-set iseed 42
+set iseed 0
 ./reweight_card_nlo.dat
 done
