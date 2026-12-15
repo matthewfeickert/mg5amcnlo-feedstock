@@ -1,0 +1,14 @@
+set crash_on_error True
+
+generate p p > e+ e- [QCD]
+
+output MY_FIRST_NLO_REWEIGHT_RUN
+
+launch MY_FIRST_NLO_REWEIGHT_RUN
+shower=OFF
+reweight=ON
+done
+set nevents 100
+set iseed 42
+./reweight_card_nlo.dat
+done

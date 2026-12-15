@@ -1,0 +1,3 @@
+change mode NLO
+launch --rwgt_name=mz92
+set mass 23 92.0

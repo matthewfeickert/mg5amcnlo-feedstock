@@ -26,6 +26,12 @@ source:
       # The meson backend needs the include paths that MG5aMC v3.5.8 adds.
       - backport-f2py-include-paths.patch
       - use-f2py-meson-backend.patch
+      # The makefile rules for the f2py modules of loop matrix elements, used
+      # to reweight NLO events in NLO mode, don't work with the meson backend.
+      # Remove for MG5aMC v3.5.13+, v3.6.7+, or v3.7.0+, which build the
+      # module in a different way.
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/28
+      - build-loop-matrix-elements-with-f2py-meson-backend.patch
       # Needed as long as MG5aMC's Pythia8 drivers for MC@NLO don't define
       # NOPLUGIN themselves (not in MG5aMC v3.8.1)
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
@@ -316,6 +322,8 @@ tests:
         - standalone_loop.mg5
         - tutorial_reweight.mg5
         - reweight_card.dat
+        - tutorial_reweight_nlo.mg5
+        - reweight_card_nlo.dat
     requirements:
       run:
         # Use the same grep on all platforms instead of the system one
@@ -422,6 +430,20 @@ tests:
           - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_amc-at-nlo_pythia8.mg5 < /dev/null
           - test ! -f ME5_debug
           - test -s MY_FIRST_AMCATNLO_PYTHIA8_RUN/Events/run_01/events_PYTHIA8_0.hepmc.gz
+
+          # Check that reweighting NLO events in NLO mode, which compiles the
+          # loop matrix elements with f2py and links the loop reduction
+          # libraries into the Python module, writes a weight for the new mass
+          # to every event, and that the weights are numbers. The virtuals of
+          # this process have more than one subprocess directory, each with
+          # an f2py_wrapper.f of its own.
+          # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/28
+          - echo -e "\n# Running tutorial_reweight_nlo.mg5 without activation"
+          - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_reweight_nlo.mg5 < /dev/null
+          - test ! -f ME5_debug
+          - gzip -dc MY_FIRST_NLO_REWEIGHT_RUN/Events/run_01/events.lhe.gz > nlo_reweight_events.lhe
+          - test "$(grep -c "<wgt id='mz92_nlo'>" nlo_reweight_events.lhe)" -eq 100
+          - if grep -qiE "<wgt id='mz92_nlo'>.*(nan|inf)" nlo_reweight_events.lhe; then exit 1; fi
 
 about:
   summary: MadGraph5_aMC@NLO
