@@ -218,7 +218,12 @@ requirements:
     # mg5amcnlo v3.5.7 works with ninja-hep-ph v1.1 and v1.2
     # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/10
     - ninja-hep-ph-static 1.*
-    - collier-static
+    # Build 0 of collier-static 1.2.10 is not position independent, which breaks
+    # linking the f2py module for NLO mode reweighting. Require build 1 or later
+    # so updating mg5amcnlo also replaces an installed build 0.
+    # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/28
+    # c.f. https://github.com/conda-forge/collier-feedstock/pull/10
+    - collier-static >=1.2.10[build_number=">=1"]
     - hepmc2
     - hepmc3
   run:
@@ -271,7 +276,12 @@ requirements:
     # mg5amcnlo v3.5.7 works with ninja-hep-ph v1.1 and v1.2
     # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/10
     - ninja-hep-ph-static 1.*
-    - collier-static
+    # Build 0 of collier-static 1.2.10 is not position independent, which breaks
+    # linking the f2py module for NLO mode reweighting. Require build 1 or later
+    # so updating mg5amcnlo also replaces an installed build 0.
+    # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/28
+    # c.f. https://github.com/conda-forge/collier-feedstock/pull/10
+    - collier-static >=1.2.10[build_number=">=1"]
     - mg5amcnlo-pythia8-interface
     - hepmc2
     - hepmc3
