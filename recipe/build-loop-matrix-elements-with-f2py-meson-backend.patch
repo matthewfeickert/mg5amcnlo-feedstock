@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Sat, 12 Dec 2026 21:30:00 -0700
+Subject: [PATCH] FIX: Build the loop matrix elements with the meson backend of
+ f2py
+
+* Reweighting NLO events in NLO mode compiles the loop matrix elements into
+  a Python module with f2py ('allmatrix2py.so'). With the meson backend of
+  f2py this fails:
+    meson.build:47:0: ERROR: Assignment target must be an id.
+    stdc++ = declare_dependency(link_args : ['-lstdc++'])
+  as f2py uses each library name as the name of a meson variable (fixed in
+  numpy 2.6.0, but numpy 2.5 and later do not support Python 3.11).
+* The backend also builds in a temporary directory, into which it copies
+  the sources, so the relative library paths are wrong, the include files
+  are not found, and the f2py_wrapper.f files of the subprocesses overwrite
+  each other.
+* Use absolute paths, pass the include path, compile the wrappers of the
+  subprocesses with make and pass them as objects, link libMadLoop with -l
+  so that it comes after the objects that need it, and pass the C++
+  standard library in LDFLAGS.
+* Make the same changes for 'matrix2py.so' of a single subprocess.
+* MG5aMC v3.5.13, v3.6.7, and v3.7.0 and later build the module for
+  reweighting in a different way (f2py links against a shared library of
+  the matrix elements), so drop this patch when updating to one of them.
+---
+ .../loop_material/StandAlone/SubProcesses/makefile | 23 ++++++++++++++++++----
+ 1 file changed, 19 insertions(+), 4 deletions(-)
+
+diff --git a/Template/loop_material/StandAlone/SubProcesses/makefile b/Template/loop_material/StandAlone/SubProcesses/makefile
+index 24c0bf2..10fb76e 100644
+--- a/Template/loop_material/StandAlone/SubProcesses/makefile
++++ b/Template/loop_material/StandAlone/SubProcesses/makefile
+@@ -8,7 +8,7 @@ ifeq ($(wildcard ../Source/make_opts),)
+ else
+     ROOT = ..
+ endif
+-LIBDIR = $(ROOT)/lib/
++LIBDIR = $(abspath $(ROOT))/lib/
+ 
+ PROG   = check
+ all : $(PROG)
+@@ -117,13 +117,28 @@ libMadLoop.$(dylibext): ../$(OLP)
+ ifeq ($(origin MENUM),undefined)
+   MENUM=2
+ endif
++
++# f2py's meson backend copies the sources it is given into a temporary
++# directory and builds them there, so:
++# - library and include paths have to be absolute;
++# - the f2py_wrapper.f of the subprocesses, which all have the same file name
++#   and include files of their own directory, are compiled here and passed as
++#   objects. Python only calls the routines of all_matrix.f;
++# - libMadLoop is passed with -l, as meson puts an archive that is passed by
++#   its path before the objects that need it on the link line;
++# - the C++ standard library is passed in LDFLAGS, which meson reads from the
++#   environment, as before numpy 2.6.0 f2py makes a meson variable from each
++#   -l name, and 'stdc++' and 'c++' are not valid names for one.
++HERE := $(dir $(abspath $(firstword $(MAKEFILE_LIST))))
++F2PY_WRAPPER_OBJS = $(patsubst $(DOTF),$(DOTO),$(wildcard $(LOOP_PREFIX)*/f2py_wrapper.f))
++
+ matrix$(MENUM)py.so: ../$(OLP)_static f2py_wrapper.f 
+ 	touch __init__.py
+-	$(F2PY) $(MADLOOP_LIB) -m matrix$(MENUM)py -c f2py_wrapper.f --f77exec=$(FC)   -L../../lib/ -ldhelas -lmodel $(LINK_LOOP_LIBS) $(STDLIB)
++	LDFLAGS="$$LDFLAGS $(STDLIB)" $(F2PY) -m matrix$(MENUM)py -c f2py_wrapper.f --f77exec=$(FC) --include-paths=$(HERE) $(LINK_MADLOOP_LIB) -ldhelas -lmodel $(LINK_LOOP_LIBS)
+ 
+-allmatrix$(MENUM)py.so: $(OLP)_static all_matrix.f $(LIBS) $(WRAPPER)
++allmatrix$(MENUM)py.so: $(OLP)_static all_matrix.f $(LIBS) $(WRAPPER) $(F2PY_WRAPPER_OBJS)
+ 	touch __init__.py
+-	$(F2PY) $(MADLOOP_LIB)  -m allmatrix$(MENUM)py -c all_matrix.f $(wildcard $(LOOP_PREFIX)*/f2py_wrapper.f) --f77exec=$(FC)   -L../lib/ -ldhelas -lmodel $(LINK_LOOP_LIBS) $(STDLIB)
++	LDFLAGS="$$LDFLAGS $(STDLIB)" $(F2PY) $(abspath $(F2PY_WRAPPER_OBJS)) -m allmatrix$(MENUM)py -c all_matrix.f --f77exec=$(FC) --include-paths=$(HERE) $(LINK_MADLOOP_LIB) -ldhelas -lmodel $(LINK_LOOP_LIBS)
+ 
+ clean:
+ 	@rm -f *.o *.so *.$(libext) *.$(dylibext)
+-- 
+2.56.1
+
