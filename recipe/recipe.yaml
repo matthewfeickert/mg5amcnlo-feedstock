@@ -457,9 +457,9 @@ tests:
       # Check that reweighting NLO events in NLO mode, which compiles the
       # loop matrix elements with f2py and links the loop reduction libraries
       # into the Python module, writes a weight for the new mass to every
-      # event, and that the weights change the cross section by about the
-      # expected amount (see check_nlo_reweight.py). The virtuals of this
-      # process have more than one subprocess directory, each with an
+      # event, and that the weights differ from the central ones and give a
+      # plausible cross section (see check_nlo_reweight.py). The virtuals of
+      # this process have more than one subprocess directory, each with an
       # f2py_wrapper.f of its own. Not run on osx-64, where it doubles the
       # time of the CI job; the build of the module on macOS is tested on
       # osx-arm64.
