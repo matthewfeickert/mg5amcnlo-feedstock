@@ -340,6 +340,7 @@ tests:
         - tutorial_reweight_nlo.mg5
         - reweight_card_nlo.dat
         - check_nlo_reweight.py
+        - check_make_opts.py
     requirements:
       run:
         # Use the same grep on all platforms instead of the system one
@@ -369,7 +370,7 @@ tests:
       # MG5aMC writes into make_opts in place, so check that the file is
       # marked as not to be linked from the package cache, and that it isn't
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
-      - python -c "import glob, json, os; f = 'MG5_aMC/Template/LO/Source/make_opts'; meta = json.load(open(glob.glob(os.path.join(os.environ['PREFIX'], 'conda-meta', 'mg5amcnlo-*.json'))[0])); assert [p.get('no_link') for p in meta['paths_data']['paths'] if p['_path'] == f] == [True]; assert os.stat(os.path.join(os.environ['PREFIX'], f)).st_nlink == 1"
+      - python check_make_opts.py
 
       # Download NNPDF23_lo_as_0130_qed in advance to avoid long output in CI logs
       - lhapdf install NNPDF23_lo_as_0130_qed &> download_log.txt
