@@ -1,0 +1,90 @@
+From fffe4ebc85ce9b6ba03099f71b2b33e5ff87227e Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Tue, 15 Dec 2026 23:20:39 -0700
+Subject: [PATCH] FIX: Don't set a macOS deployment target in make_opts
+
+* On macOS with clang and libc++, MG5aMC writes
+  MACFLAG=-mmacosx-version-min=10.7, or 10.8 on macOS 10.14 and later,
+  into the make_opts of each process directory, which adds it to CXXFLAGS
+  and CFLAGS when they are not set and to LDFLAGS when it is not set.
+* The flag was needed for clang to use libc++ before macOS 10.9, where
+  clang defaulted to libstdc++ for older deployment targets. clang uses
+  libc++ by default on all versions of macOS that are still supported, and
+  -stdlib=libc++ is set separately through STDLIB_FLAG.
+* A deployment target of 10.8 is older than that of the libraries that are
+  linked, so ld warns for each of them ("built for newer macOS version
+  than being linked"), and objects compiled without the flag, when
+  CXXFLAGS is set, get the compiler's default target instead, so compile
+  and link targets disagree.
+* Leave MACFLAG empty in the make_opts templates and don't set it in the
+  exporter, so that the compiler's default deployment target is used for
+  compiling and linking alike. The code that set 10.8 was meant to remove
+  the flag on macOS 10.14 and later, as its comment says.
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+---
+ Template/LO/Source/.make_opts     |  2 +-
+ Template/NLO/Source/make_opts.inc |  2 +-
+ madgraph/iolibs/export_v4.py      | 18 +++++-------------
+ 3 files changed, 7 insertions(+), 15 deletions(-)
+
+diff --git a/Template/LO/Source/.make_opts b/Template/LO/Source/.make_opts
+index 02b692f..271fd66 100644
+--- a/Template/LO/Source/.make_opts
++++ b/Template/LO/Source/.make_opts
+@@ -1,6 +1,6 @@
+ DEFAULT_F2PY_COMPILER=f2py
+ DEFAULT_F_COMPILER=gfortran
+-MACFLAG=-mmacosx-version-min=10.7
++MACFLAG=
+ DEFAULT_CPP_COMPILER=clang
+ MG5AMC_VERSION=SpecifiedByMG5aMCAtRunTime
+ STDLIB=-lc++
+diff --git a/Template/NLO/Source/make_opts.inc b/Template/NLO/Source/make_opts.inc
+index 2936f0f..6f74097 100644
+--- a/Template/NLO/Source/make_opts.inc
++++ b/Template/NLO/Source/make_opts.inc
+@@ -1,6 +1,6 @@
+ STDLIB = -lc++
+ STDLIB_FLAG = -stdlib=libc++
+-MACFLAG = -mmacosx-version-min=10.7
++MACFLAG =
+ DEFAULT_F_COMPILER = gfortran
+ DEFAULT_F2PY_COMPILER = f2py
+ DEFAULT_CPP_COMPILER = g++
+diff --git a/madgraph/iolibs/export_v4.py b/madgraph/iolibs/export_v4.py
+index 996cf84..cd45e3b 100755
+--- a/madgraph/iolibs/export_v4.py
++++ b/madgraph/iolibs/export_v4.py
+@@ -2173,24 +2173,16 @@ param_card.inc: ../Cards/param_card.dat\n\t../bin/madevent treatcards param\n'''
+ 
+ 
+         # list of the variable to set in the make_opts file
++        # MACFLAG is left empty: a deployment target of 10.7 or 10.8 was only
++        # needed for clang to use libc++ before macOS 10.9, and it is older
++        # than the libraries that are linked, so ld warns for each of them.
++        # The compiler's default deployment target is used instead.
+         for_update= {'DEFAULT_CPP_COMPILER':compiler,
+-                     'MACFLAG':'-mmacosx-version-min=10.7' if is_clang and is_lc else '',
++                     'MACFLAG':'',
+                      'STDLIB': '-lc++' if is_lc else '-lstdc++',
+                      'STDLIB_FLAG': '-stdlib=libc++' if is_lc and is_clang else ''
+                      }
+ 
+-        # for MOJAVE remove the MACFLAG:
+-        if is_clang:
+-            import platform
+-            version, _, _ = platform.mac_ver()
+-            if not version:# not linux 
+-                majversion = 14 # set version to remove MACFLAG
+-            else:
+-                majversion, version = [int(x) for x in version.split('.',3)[:2]]
+-
+-            if majversion >= 11 or (majversion ==10 and version >= 14):
+-                for_update['MACFLAG'] = '-mmacosx-version-min=10.8' if is_lc else ''
+-
+         if not root_dir:
+             root_dir = self.dir_path
+         make_opts = pjoin(root_dir, 'Source', 'make_opts')
+-- 
+2.56.1
+

@@ -50,6 +50,11 @@ source:
       # v3.6.2+ sets CXX in these makefiles itself, so remove for v3.6.2+.
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
       - compile-standalone-cpp-with-configured-compiler.patch
+      # Needed as long as MG5aMC sets -mmacosx-version-min=10.8 in make_opts
+      # (still in MG5aMC v3.8.1), which is older than the deployment target of
+      # the linked libraries and makes ld warn for each of them
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - do-not-set-macos-deployment-target.patch
 
 build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
@@ -403,6 +408,11 @@ tests:
       # the Pythia8 shower wrote its output
       - test -s MY_FIRST_PYTHIA8_RUN/Events/run_01/tag_1_pythia8_events.hepmc.gz
 
+      # Check that no macOS deployment target is set in make_opts (MACFLAG),
+      # which would be added to the flags for compiling and linking
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - if grep -H "mmacosx-version-min" MY_FIRST_MG5_RUN/Source/make_opts MY_FIRST_PYTHIA8_RUN/Source/make_opts; then exit 1; fi
+
       # Check that reweighting, which compiles the matrix elements with f2py,
       # writes a weight for the new mass to every event, also without
       # activation. Read stdin from /dev/null, as the reweight step otherwise
@@ -475,6 +485,7 @@ tests:
           # than offered for installation. Use 'if' as 'set -e' ignores the
           # status of a command negated with '!'.
           - if grep -q "Which one do you want to install" nlo_log.txt; then exit 1; fi
+          - if grep -H "mmacosx-version-min" MY_FIRST_AMCATNLO_RUN/Source/make_opts; then exit 1; fi
 
           # Check that the Pythia8 driver for MC@NLO compiles and showers the
           # events. NLO events are generated for a specific shower, so this
