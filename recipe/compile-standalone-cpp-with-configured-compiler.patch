@@ -1,0 +1,61 @@
+From 58b0b5bed0c733c33a964611fa1559306ef151ac Mon Sep 17 00:00:00 2001
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Date: Tue, 15 Dec 2026 23:12:05 -0700
+Subject: [PATCH] FIX: Compile standalone_cpp output with the configured C++
+ compiler
+
+* The makefiles of standalone_cpp output (and of matchbox_cpp output,
+  which uses the same exporter) don't set CXX, and MG5aMC runs make
+  without it, so make uses its built-in default, g++, from PATH. That is
+  not the cpp_compiler that MG5aMC is configured with, and on macOS,
+  where conda-forge's C++ compiler is clang++ and there is no g++ in the
+  environment, it is always /usr/bin/g++, Apple's shim to the Xcode
+  Command Line Tools.
+* Write the configured cpp_compiler into these makefiles when CXX still
+  has make's built-in value, so that a CXX set in the environment or on
+  the make command line is still used. Add the lines in the exporter
+  rather than to the makefile templates, as plugins can fill in those
+  templates with the model name only.
+* MG5aMC v3.6.2 and later write CXX=<cpp_compiler> into the templates
+  themselves, which only CXX on the make command line overrides.
+   - c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+---
+ madgraph/iolibs/export_cpp.py | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/madgraph/iolibs/export_cpp.py b/madgraph/iolibs/export_cpp.py
+index 261587a..da51222 100755
+--- a/madgraph/iolibs/export_cpp.py
++++ b/madgraph/iolibs/export_cpp.py
+@@ -1656,15 +1656,26 @@ class ProcessExporterCPP(VirtualExporter):
+                 for f in self.from_template[key]:
+                     cp(f, key)
+ 
++            # Use the C++ compiler that MG5aMC is configured with
++            # (cpp_compiler), unless CXX is set in the environment or on the
++            # command line. Without this, make uses its built-in default, g++,
++            # from PATH. Not in the templates, so that plugins that fill them
++            # in only with the model name keep working.
++            cxx_lines = ''
++            if self.opt.get('cpp_compiler'):
++                cxx_lines = 'ifeq ($(origin CXX),default)\n' + \
++                            'CXX = %s\n' % self.opt['cpp_compiler'] + \
++                            'endif\n\n'
++
+             # Copy src Makefile
+             makefile = self.read_template_file('Makefile_sa_cpp_src') % \
+                            {'model': self.get_model_name(model.get('name'))}
+-            open(os.path.join('src', 'Makefile'), 'w').write(makefile)
++            open(os.path.join('src', 'Makefile'), 'w').write(cxx_lines + makefile)
+ 
+             # Copy SubProcesses Makefile
+             makefile = self.read_template_file('Makefile_sa_cpp_sp') % \
+                                     {'model': self.get_model_name(model.get('name'))}
+-            open(os.path.join('SubProcesses', 'Makefile'), 'w').write(makefile)
++            open(os.path.join('SubProcesses', 'Makefile'), 'w').write(cxx_lines + makefile)
+ 
+     #===========================================================================
+     # Helper functions
+-- 
+2.56.1
+

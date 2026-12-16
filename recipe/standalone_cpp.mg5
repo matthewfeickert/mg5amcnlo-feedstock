@@ -1,0 +1,3 @@
+set automatic_html_opening False
+generate e+ e- > mu+ mu-
+output standalone_cpp MY_STANDALONE_CPP

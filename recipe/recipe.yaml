@@ -45,10 +45,15 @@ source:
       # which is in MG5aMC v3.6.0 and later but not in v3.5. Remove for v3.6.0+.
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
       - backport-pole-check-hang-fix.patch
+      # Without it, standalone_cpp output compiles with g++ from PATH, which on
+      # macOS is /usr/bin/g++, instead of the configured cpp_compiler. MG5aMC
+      # v3.6.2+ sets CXX in these makefiles itself, so remove for v3.6.2+.
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - compile-standalone-cpp-with-configured-compiler.patch
 
 build:
   # FIXME: mg5amcnlo doesn't support Python 3.12 yet
-  number: 11
+  number: 12
   skip: match(python, "<3.7") or match(python, ">3.11") or win
   always_copy_files:
     # MG5aMC rewrites this file in place if the compilers differ from those in
@@ -335,6 +340,7 @@ tests:
         - tutorial_amc-at-nlo.mg5
         - tutorial_amc-at-nlo_pythia8.mg5
         - standalone_loop.mg5
+        - standalone_cpp.mg5
         - tutorial_reweight.mg5
         - reweight_card.dat
         - tutorial_reweight_nlo.mg5
@@ -427,6 +433,32 @@ tests:
       - cat standalone_loop_log.txt
       - grep -q "Ninja - version" standalone_loop_log.txt
       - python -c "import math; fin = float(next(line.split()[1] for line in open('MY_STANDALONE_LOOP/SubProcesses/P0_epem_uux/result.dat') if line.startswith('FIN'))); expected = 4 / 3 * (math.pi**2 - 8); assert math.isclose(fin, expected, rel_tol=1e-8), (fin, expected)"
+
+      # Check that standalone_cpp output compiles with the configured
+      # cpp_compiler, which is the environment's, and not with g++ from PATH
+      # (/usr/bin/g++ on macOS), also when make is run later in the process
+      # directory without the environment on PATH, and that CXX set by the
+      # caller in the environment or on the command line is still used
+      # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/26
+      - echo -e "\n# Running standalone_cpp.mg5 without activation"
+      - mg5_aMC_without_activation ./standalone_cpp.mg5
+      - test -s MY_STANDALONE_CPP/lib/libmodel_sm.a
+      - cpp_compiler="$(sed -n 's/^cpp_compiler = //p' $PREFIX/MG5_aMC/input/mg5_configuration.txt)"
+      - test -x "$cpp_compiler"
+      - cd MY_STANDALONE_CPP/SubProcesses/P1_Sigma_sm_epem_mupmum
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/make" > make_log.txt 2>&1 || { cat make_log.txt; exit 1; }
+      - cat make_log.txt
+      - grep -q "^$cpp_compiler .*-o check " make_log.txt
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin ./check > check_log.txt
+      - cat check_log.txt
+      - grep -q "Matrix element = " check_log.txt
+      # -W rebuilds as if CPPProcess.cc was changed, and -n only prints the
+      # commands
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin CXX=cxx-from-environment "$PREFIX/bin/make" -n -W CPPProcess.cc > make_env_log.txt
+      - grep -q "^cxx-from-environment " make_env_log.txt
+      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/make" -n -W CPPProcess.cc CXX=cxx-from-command-line > make_cli_log.txt
+      - grep -q "^cxx-from-command-line " make_cli_log.txt
+      - cd -
 
       # Check NLO event generation, which needs the packaged loop reduction
       # tools, and the HERWIG6 shower of the NLO events
