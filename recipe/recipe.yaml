@@ -218,11 +218,7 @@ requirements:
     # mg5amcnlo v3.5.7 works with ninja-hep-ph v1.1 and v1.2
     # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/10
     - ninja-hep-ph-static 1.*
-    # Build 0 of collier-static 1.2.10 is not position independent, which breaks
-    # linking the f2py module for NLO mode reweighting. Require build 1 or later
-    # so updating mg5amcnlo also replaces an installed build 0.
-    # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/28
-    # c.f. https://github.com/conda-forge/collier-feedstock/pull/10
+    # Build 0 is not position independent (see the run requirements)
     - collier-static >=1.2.10[build_number=">=1"]
     - hepmc2
     - hepmc3
@@ -330,6 +326,8 @@ tests:
         not_exists:
           - etc/conda/activate.d/*
           - etc/conda/deactivate.d/*
+          # Pickled models contain the build prefix (see the build script)
+          - MG5_aMC/models/**/*.pkl
   - files:
       recipe:
         - tutorial.mg5
@@ -347,8 +345,10 @@ tests:
         # Use the same grep on all platforms instead of the system one
         - grep
     script:
-      # Has to come before the first call of mg5_aMC, which writes the file
-      - test -z "$(find $PREFIX/MG5_aMC/models -name '*.pkl')"
+      # Run mg5_aMC without activation and without the environment on PATH,
+      # as when it is called by its path from a script. Read stdin from
+      # /dev/null, so that no step waits at a prompt.
+      - mg5_aMC_without_activation() { env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" "$@" < /dev/null; }
 
       # The CI machines have ar and ranlib of their own (binutils on Linux,
       # Xcode on macOS), so check that the ones MG5aMC's makefiles call by
@@ -390,7 +390,7 @@ tests:
       # environment.
       # c.f. https://github.com/conda-forge/mg5amcnlo-feedstock/issues/7
       - echo -e "\n# Running tutorial_pythia8.mg5 without activation"
-      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_pythia8.mg5 < /dev/null
+      - mg5_aMC_without_activation ./tutorial_pythia8.mg5
       - test ! -f ME5_debug
       # mg5_aMC exits with status 0 even if the shower fails, so check that
       # the Pythia8 shower wrote its output
@@ -401,7 +401,7 @@ tests:
       # activation. Read stdin from /dev/null, as the reweight step otherwise
       # waits at a prompt to edit the param_card.
       - echo -e "\n# Running tutorial_reweight.mg5 without activation"
-      - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_reweight.mg5 < /dev/null
+      - mg5_aMC_without_activation ./tutorial_reweight.mg5
       - test ! -f ME5_debug
       - test "$(gzip -dc MY_FIRST_REWEIGHT_RUN/Events/run_01/unweighted_events.lhe.gz | grep -c "<wgt id='mz92'>")" -eq 500
 
@@ -450,7 +450,7 @@ tests:
           # C++ and Fortran is tested without anything that compiler activation
           # or the CI environment would set (on macOS for example SDKROOT).
           - echo -e "\n# Running tutorial_amc-at-nlo_pythia8.mg5 without activation"
-          - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_amc-at-nlo_pythia8.mg5 < /dev/null
+          - mg5_aMC_without_activation ./tutorial_amc-at-nlo_pythia8.mg5
           - test ! -f ME5_debug
           - test -s MY_FIRST_AMCATNLO_PYTHIA8_RUN/Events/run_01/events_PYTHIA8_0.hepmc.gz
 
@@ -467,7 +467,7 @@ tests:
       - if: build_platform == target_platform and target_platform != "osx-64"
         then:
           - echo -e "\n# Running tutorial_reweight_nlo.mg5 without activation"
-          - env -i HOME="$HOME" PATH=/usr/bin:/bin "$PREFIX/bin/mg5_aMC" ./tutorial_reweight_nlo.mg5 < /dev/null
+          - mg5_aMC_without_activation ./tutorial_reweight_nlo.mg5
           - test ! -f ME5_debug
           - python check_nlo_reweight.py MY_FIRST_NLO_REWEIGHT_RUN/Events/run_01/events.lhe.gz
 

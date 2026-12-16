@@ -8,7 +8,7 @@ launch MY_FIRST_AMCATNLO_PYTHIA8_RUN
   # Use PYTHIA8 for the shower/hadronization
   shower=PYTHIA8
   done
-  set nevents 500
+  set nevents 100
   # Set random seed
   set iseed 0
   done
